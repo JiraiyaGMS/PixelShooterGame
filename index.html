@@ -64,7 +64,9 @@ button:active{transform:translate(3px,3px);box-shadow:2px 2px 0 #000}
 const $=id=>document.getElementById(id);
 const R=(a,b)=>a+Math.random()*(b-a), RI=(a,b)=>Math.floor(R(a,b+1)), rnd=Math.random;
 // ---------- voxel world ----------
-const VS=0.5,X=192,Y=80,Z=192,XZ=X*Z,N=XZ*Y,G=6,SPAN=7,CS=16;
+const VS=0.25,X=384,Y=144,Z=384,XZ=X*Z,N=XZ*Y,G=12,MAXS=16,CS=16;
+// how far each material can span sideways without support (in blocks)
+const SPM=[0,16,3,3,3,14,14,10,3,12,10,10,2,6,16,12,10,3,3,12,10,10,10,10,10,10,10,10,10,10];
 const world=new Uint8Array(N);
 const PAL=[[0,0,0],[.22,.2,.2],[.36,.5,.22],[.45,.33,.22],[.2,.2,.22],[.62,.6,.56],[.45,.44,.42],[.6,.27,.2],[.25,.38,.5],[.3,.28,.27],[.35,.24,.15],[.24,.42,.17],[.5,.47,.42],[.12,.11,.1],[.4,.42,.38],[.8,.78,.72],[.72,.6,.42],[.6,.54,.38],[.85,.8,.4],[.5,.38,.25],[.25,.28,.32],[.85,.65,.5],[.2,.22,.24],[.1,.1,.1],[.8,.15,.1],[.12,.12,.12],[.38,.4,.42],[.22,.24,.26],[.5,.75,.9],[.3,.33,.2]];
 const I=(x,y,z)=>x+z*X+y*XZ;
@@ -84,42 +86,43 @@ function setV(x,y,z,c){
 // ---------- city generation ----------
 function fill(x0,y0,z0,x1,y1,z1,c){for(let y=y0;y<=y1;y++)for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++)if(x>=0&&z>=0&&x<X&&z<Z&&y>0&&y<Y)world[I(x,y,z)]=c}
 function building(x0,z0,w,d,floors,wall){
-  const FH=6,H=floors*FH,fl=rnd()<.5?5:19,dx=x0+(w>>1);
+  const FH=12,H=floors*FH,fl=rnd()<.5?5:19,dx=x0+(w>>1),band=wall===15?6:15;
   for(let ly=0;ly<H;ly++){const y=G+ly,fy=ly%FH;
     for(let z=z0;z<z0+d;z++)for(let x=x0;x<x0+w;x++){
-      const ex=x==x0||x==x0+w-1,ez=z==z0||z==z0+d-1,edge=ex||ez,corner=ex&&ez;let c=0;
-      if(fy==0)c=edge?wall:fl;
-      else if(edge){const t=ex?z-z0:x-x0;c=corner?15:(fy>=2&&fy<=4&&(t%4==1||t%4==2))?8:wall;
-        if(ly<FH&&z==z0&&Math.abs(x-dx)<=1&&fy<=4)c=0}
-      else if((x-x0)%6==0&&(z-z0)%6==0)c=6;
+      const ex=x<x0+2||x>x0+w-3,ez=z<z0+2||z>z0+d-3,edge=ex||ez,corner=ex&&ez;let c=0;
+      if(fy==0)c=edge?band:fl;
+      else if(edge){const t=ex?z-z0:x-x0;c=corner?15:(fy>=4&&fy<=9&&t%8>=2&&t%8<=5)?8:wall;
+        if(ly<FH&&z<z0+2&&Math.abs(x-dx)<=2&&fy<=9)c=0}
+      else if((x-x0-1)%12<2&&(z-z0-1)%12<2)c=6;
       if(c)world[I(x,y,z)]=c}}
   fill(x0,G+H,z0,x0+w-1,G+H,z0+d-1,9);
-  for(let z=z0;z<z0+d;z++)for(let x=x0;x<x0+w;x++)if(x==x0||x==x0+w-1||z==z0||z==z0+d-1)world[I(x,G+H+1,z)]=9;
-  if(rnd()<.4)fill(x0+2,G+H+1,z0+2,x0+5,G+H+4,z0+5,14);
+  for(let y=G+H+1;y<=G+H+2;y++)for(let z=z0;z<z0+d;z++)for(let x=x0;x<x0+w;x++)if(x==x0||x==x0+w-1||z==z0||z==z0+d-1)world[I(x,y,z)]=9;
+  if(rnd()<.4)fill(x0+4,G+H+1,z0+4,x0+10,G+H+7,z0+10,14);
 }
-function tree(x,z,h0){const h=RI(4,6);fill(x,h0,z,x,h0+h,z,10);const r=R(2.2,3.2),cy=h0+h+1;
-  for(let y=-4;y<=4;y++)for(let a=-4;a<=4;a++)for(let b=-4;b<=4;b++)if(a*a+y*y*1.3+b*b<r*r&&rnd()<.92){const X2=x+a,Z2=z+b,Y2=cy+y;if(X2>=0&&Z2>=0&&X2<X&&Z2<Z&&!world[I(X2,Y2,Z2)])world[I(X2,Y2,Z2)]=11}}
-function bags(x,z,len,along){for(let i=0;i<len;i++){const a=along?x+i:x,b=along?z:z+i;fill(a,G,b,a,G+1,b,17)}}
+function tree(x,z,h0){const h=RI(9,13);fill(x,h0,z,x+1,h0+h,z+1,10);const r=R(4.5,6.5),cy=h0+h+2;
+  for(let y=-7;y<=7;y++)for(let a=-7;a<=7;a++)for(let b=-7;b<=7;b++)if((a-.5)**2+y*y*1.3+(b-.5)**2<r*r&&rnd()<.97){const X2=x+a,Z2=z+b,Y2=cy+y;if(X2>=0&&Z2>=0&&X2<X&&Z2<Z&&Y2<Y&&!world[I(X2,Y2,Z2)])world[I(X2,Y2,Z2)]=11}}
+function bags(x,z,len,along){for(let i=0;i<len;i++){const a=along?x+i:x,b=along?z:z+i;fill(a,G,b,a+(along?0:1),G+2,b+(along?1:0),17)}}
 function gen(){
   world.fill(0);
   const hAt=[];
   for(let z=0;z<Z;z++)for(let x=0;x<X;x++){
-    const road=(x%32<8)||(z%32<8),out=x<32||z<32||x>=160||z>=160;
-    let h=G;if(out&&!road)h=G+Math.max(0,Math.floor(2+2.5*Math.sin(x*.11)*Math.cos(z*.13)+1.5*Math.sin((x+z)*.05)));
+    const cx=x%64,cz=z%64,road=cx<16||cz<16,out=x<64||z<64||x>=320||z>=320,walk=!road&&!out&&(cx<19||cx>61||cz<19||cz>61);
+    let h=G;if(out&&!road)h=G+Math.max(0,Math.floor(4+5*Math.sin(x*.055)*Math.cos(z*.065)+3*Math.sin((x+z)*.025)));
+    if(walk)h=G+1;
     hAt[x+z*X]=h;world[I(x,0,z)]=1;
     for(let y=1;y<h-1;y++)world[I(x,y,z)]=3;
-    let top=road?4:2;
-    if(road){const cx=x%32,cz=z%32;if(((cx==3||cx==4)&&cz>=8&&((z>>2)&1))||((cz==3||cz==4)&&cx>=8&&((x>>2)&1)))top=18}
+    let top=road?4:walk?5:2;
+    if(road&&(((cx==7||cx==8)&&cz>=16&&((z>>3)&1))||((cz==7||cz==8)&&cx>=16&&((x>>3)&1))))top=18;
     world[I(x,h-1,z)]=top;
   }
   const walls=[5,7,16,6,15,7];
   for(let bx=0;bx<6;bx++)for(let bz=0;bz<6;bz++){
-    const ox=bx*32+8,oz=bz*32+8,inner=bx>0&&bx<5&&bz>0&&bz<5,t=rnd(),wall=walls[RI(0,5)];
-    if(inner&&t<.6){const w=RI(13,22),d=RI(13,22);building(ox+RI(1,23-w),oz+RI(1,23-d),w,d,RI(3,10),wall)}
-    else if(inner&&t<.85){building(ox+1,oz+1,RI(8,10),RI(10,21),RI(2,6),wall);building(ox+13,oz+RI(1,10),RI(8,10),RI(8,12),RI(2,7),walls[RI(0,5)])}
-    else if(inner){for(let i=0;i<5;i++)tree(ox+RI(3,20),oz+RI(3,20),G);bags(ox+4,oz+2,10,1);bags(ox+2,oz+6,8,0)}
-    else{for(let i=0;i<4;i++){const x=ox+RI(3,20),z=oz+RI(3,20);tree(x,z,hAt[x+z*X])}
-      if(rnd()<.35){const x=ox+RI(2,12),z=oz+RI(2,12);if(hAt[x+z*X]==G&&hAt[x+9+(z+9)*X]==G)building(x,z,9,9,1,7)}}
+    const ox=bx*64+16,oz=bz*64+16,inner=bx>0&&bx<5&&bz>0&&bz<5,t=rnd(),wall=walls[RI(0,5)];
+    if(inner&&t<.6){const w=RI(26,44),d=RI(26,44);building(ox+RI(2,46-w),oz+RI(2,46-d),w,d,RI(3,9),wall)}
+    else if(inner&&t<.85){building(ox+3,oz+3,RI(16,20),RI(20,42),RI(2,6),wall);building(ox+26,oz+RI(3,20),RI(16,20),RI(16,24),RI(2,7),walls[RI(0,5)])}
+    else if(inner){for(let i=0;i<5;i++)tree(ox+RI(6,40),oz+RI(6,40),G);bags(ox+8,oz+4,20,1);bags(ox+4,oz+12,16,0)}
+    else{for(let i=0;i<4;i++){const x=ox+RI(6,40),z=oz+RI(6,40);tree(x,z,hAt[x+z*X])}
+      if(rnd()<.35){const x=ox+RI(4,24),z=oz+RI(4,24);if(hAt[x+z*X]==G&&hAt[x+17+(z+17)*X]==G)building(x,z,18,18,1,7)}}
   }
 }
 // ---------- meshing ----------
@@ -162,7 +165,7 @@ function voxGeo(L,s,ox,oy,oz){
       Ix.push(vc,vc+1,vc+2,vc,vc+2,vc+3);vc+=4}}
   return mkGeo(P,Nn,C,Ix);
 }
-function model(B){const L=[];for(const b of B)for(let y=b[1];y<=b[4];y++)for(let z=b[2];z<=b[5];z++)for(let x=b[0];x<=b[3];x++)L.push(x,y,z,b[6]);return L}
+function model(B,k=1){const L=[];for(const b of B)for(let y=b[1]*k;y<(b[4]+1)*k;y++)for(let z=b[2]*k;z<(b[5]+1)*k;z++)for(let x=b[0]*k;x<(b[3]+1)*k;x++)L.push(x,y,z,b[6]);return L}
 // ---------- three setup ----------
 const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);
@@ -175,7 +178,7 @@ scene.fog=new THREE.Fog(0xc99a78,40,125);
 const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.05,300);scene.add(camera);
 scene.add(new THREE.HemisphereLight(0xb8c4d8,0x5a4636,.62));
 const sun=new THREE.DirectionalLight(0xffd2a0,1);sun.position.set(-10,75,95);sun.target.position.set(48,0,48);scene.add(sun,sun.target);
-sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-80,right:80,top:80,bottom:-80,near:1,far:240});sun.shadow.bias=-.0005;sun.shadow.normalBias=.03;
+sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);Object.assign(sun.shadow.camera,{left:-80,right:80,top:80,bottom:-80,near:1,far:240});sun.shadow.bias=-.0005;sun.shadow.normalBias=.03;
 const flash=new THREE.PointLight(0xff9a40,0,60,2);scene.add(flash);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 // ---------- audio ----------
@@ -189,18 +192,18 @@ function whistle(){if(!AC)return;const t=AC.currentTime,o=AC.createOscillator(),
 const camD=(x,y,z)=>Math.hypot(x-camera.position.x,y-camera.position.y,z-camera.position.z);
 function boom(x,y,z,r){const d=camD(x,y,z),v=Math.min(1.1,.2+r*.2)/(1+d*.035);noise(v,.7+r*.3,180+r*30);noise(v*.6,.25,1400);if(d<60)shake+=Math.max(0,r*.12-d*.006)}
 // ---------- particles ----------
-const MAXP=9000;
+const MAXP=16000;
 const px=new Float32Array(MAXP),py=new Float32Array(MAXP),pz=new Float32Array(MAXP),vx=new Float32Array(MAXP),vy=new Float32Array(MAXP),vz=new Float32Array(MAXP),
   lf=new Float32Array(MAXP),ml=new Float32Array(MAXP),sz=new Float32Array(MAXP),cr=new Float32Array(MAXP),cg=new Float32Array(MAXP),cb=new Float32Array(MAXP),ro=new Float32Array(MAXP),ty=new Uint8Array(MAXP);
-let np=0;
-function spawn(t,x,y,z,a,b,c,life,size,r,g,bl){if(np>=MAXP)return;const i=np++;ty[i]=t;px[i]=x;py[i]=y;pz[i]=z;vx[i]=a;vy[i]=b;vz[i]=c;lf[i]=ml[i]=life;sz[i]=size;cr[i]=r;cg[i]=g;cb[i]=bl;ro[i]=rnd()*6}
-function killP(i){const j=--np;if(i===j)return;ty[i]=ty[j];px[i]=px[j];py[i]=py[j];pz[i]=pz[j];vx[i]=vx[j];vy[i]=vy[j];vz[i]=vz[j];lf[i]=lf[j];ml[i]=ml[j];sz[i]=sz[j];cr[i]=cr[j];cg[i]=cg[j];cb[i]=cb[j];ro[i]=ro[j]}
+const ci=new Uint8Array(MAXP);let np=0;
+function spawn(t,x,y,z,a,b,c,life,size,r,g,bl){if(np>=MAXP)return -1;const i=np++;ty[i]=t;px[i]=x;py[i]=y;pz[i]=z;vx[i]=a;vy[i]=b;vz[i]=c;lf[i]=ml[i]=life;sz[i]=size;cr[i]=r;cg[i]=g;cb[i]=bl;ro[i]=rnd()*6;ci[i]=0;return i}
+function killP(i){const j=--np;if(i===j)return;ty[i]=ty[j];px[i]=px[j];py[i]=py[j];pz[i]=pz[j];vx[i]=vx[j];vy[i]=vy[j];vz[i]=vz[j];lf[i]=lf[j];ml[i]=ml[j];sz[i]=sz[j];cr[i]=cr[j];cg[i]=cg[j];cb[i]=cb[j];ro[i]=ro[j];ci[i]=ci[j]}
 const boxG=new THREE.BoxGeometry(1,1,1);
 function mkInst(mat,shadow){const m=new THREE.InstancedMesh(boxG,mat,MAXP);m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(MAXP*3),3);m.instanceColor.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;m.castShadow=shadow;m.count=0;scene.add(m);return m}
 const litM=mkInst(new THREE.MeshLambertMaterial(),true),fireM=mkInst(new THREE.MeshBasicMaterial({fog:false}),false);
 function debrisVox(x,y,z,c,sp,ox,oy,oz,size){const p=PAL[c],j=.8+.3*rnd();
   let dx=x-ox,dy=y-oy,dz=z-oz,l=Math.hypot(dx,dy,dz)||1;dx/=l;dy/=l;dz/=l;
-  spawn(0,x,y,z,dx*sp+R(-2,2),dy*sp+R(2,7),dz*sp+R(-2,2),R(3,7),size||VS*R(.45,.9),p[0]*j,p[1]*j,p[2]*j)}
+  const i=spawn(0,x,y,z,dx*sp+R(-2,2),dy*sp+R(2,7),dz*sp+R(-2,2),R(4,8),size||VS*R(.45,.95),p[0]*j,p[1]*j,p[2]*j);if(i>=0&&c!==8&&c!==11&&rnd()<.45)ci[i]=c===13?13:(rnd()<.5?12:c)}
 function updParticles(dt){
   const lm=litM.instanceMatrix.array,lc=litM.instanceColor.array,fm=fireM.instanceMatrix.array,fc=fireM.instanceColor.array;let nl=0,nf=0;
   const drag=Math.exp(-3.2*dt),sdrag=Math.exp(-1.2*dt);
@@ -211,7 +214,7 @@ function updParticles(dt){
       vy[i]-=24*dt;let nx=px[i]+vx[i]*dt,ny=py[i]+vy[i]*dt,nz=pz[i]+vz[i]*dt;
       if(solidW(nx,py[i],pz[i])){vx[i]*=-.3;nx=px[i]}
       if(solidW(nx,py[i],nz)){vz[i]*=-.3;nz=pz[i]}
-      if(solidW(nx,ny,nz)){if(vy[i]<0){vx[i]*=.6;vz[i]*=.6}vy[i]*=-.28;ny=py[i]}
+      if(solidW(nx,ny,nz)){if(vy[i]<0){vx[i]*=.55;vz[i]*=.55;if(ci[i]&&vy[i]>-3&&Math.abs(vx[i])+Math.abs(vz[i])<1.2){placeRubble(px[i],py[i],pz[i],ci[i]);killP(i);continue}}vy[i]*=-.25;ny=py[i]}
       const mv=Math.abs(vx[i])+Math.abs(vy[i])+Math.abs(vz[i]);ro[i]+=mv*dt*.8;
       px[i]=nx;py[i]=ny;pz[i]=nz;rot=ro[i];if(lf[i]<1)s*=lf[i];
     }else if(t===1){ // fire
@@ -236,9 +239,9 @@ function updParticles(dt){
   litM.instanceMatrix.needsUpdate=litM.instanceColor.needsUpdate=fireM.instanceMatrix.needsUpdate=fireM.instanceColor.needsUpdate=true;
 }
 function fireball(x,y,z,r,big){
-  const n=Math.min(900,(50+r*r*12)*big);
+  const n=Math.min(1600,(90+r*r*20)*big);
   for(let i=0;i<n;i++){let a=R(-1,1),b=R(-1,1),c=R(-1,1);const l=Math.hypot(a,b,c)||1;a/=l;b/=l;c/=l;const sp=R(1,9)*(.5+r*.25)*Math.sqrt(big);
-    spawn(1,x+a*r*.2,y+b*r*.2,z+c*r*.2,a*sp,b*sp*.7+R(1,4),c*sp,R(.5,1.5)*(.6+big*.4),R(.22,.5)*Math.min(2.2,.5+r*.22)*(.8+big*.2),1,1,1)}
+    spawn(1,x+a*r*.2,y+b*r*.2,z+c*r*.2,a*sp,b*sp*.7+R(1,4),c*sp,R(.5,1.5)*(.6+big*.4),R(.13,.33)*Math.min(2.2,.5+r*.22)*(.8+big*.2),1,1,1)}
   for(let i=0;i<n*.35;i++){const g=R(.12,.28);spawn(2,x+R(-r,r)*.5,y+R(0,r)*.5,z+R(-r,r)*.5,R(-3,3),R(1,5),R(-3,3),R(2.5,6)*big,R(.6,1.4)*Math.min(2,.6+r*.2),g,g*.95,g*.9)}
   for(let i=0;i<n*.15;i++)spawn(3,x,y,z,R(-18,18),R(0,20),R(-18,18),R(.4,1.1),R(.08,.16),1,.8,.3);
   flash.position.set(x,y+1,z);flash.intensity=Math.max(flash.intensity,2+r*1.2*big);
@@ -249,21 +252,21 @@ const emitters=[];
 let sup=null,supBox=null;
 function queueSupport(cx,cz,rv){const a=[cx-rv,cx+rv,cz-rv,cz+rv];if(!supBox)supBox=a;else{supBox[0]=Math.min(supBox[0],a[0]);supBox[1]=Math.max(supBox[1],a[1]);supBox[2]=Math.min(supBox[2],a[2]);supBox[3]=Math.max(supBox[3],a[3])}}
 let blast={x:0,z:0},collapses=0;
+// Every block gets a "support" value: full strength if a solid load path runs straight down to the ground,
+// losing 1 per block of sideways reach, capped by its material. Anything left at 0 breaks away.
 function runSupport(){
-  const b=supBox;supBox=null;const pad=SPAN*2+8;
+  const b=supBox;supBox=null;const pad=MAXS*2+6;
   const x0=Math.max(0,Math.floor(b[0]-pad)),x1=Math.min(X-1,Math.ceil(b[1]+pad)),z0=Math.max(0,Math.floor(b[2]-pad)),z1=Math.min(Z-1,Math.ceil(b[3]+pad));
   const W=x1-x0+1,D=z1-z0+1,WD=W*D,n=WD*Y;
   if(!sup||sup.length<n)sup=new Int8Array(n);else sup.fill(0,0,n);
-  const bk=[];for(let s=0;s<=SPAN;s++)bk.push([]);
+  const bk=[];for(let s=0;s<=MAXS;s++)bk.push([]);
   for(let y=1;y<Y;y++)for(let z=0;z<D;z++){const row=(z0+z)*X+y*XZ;for(let x=0;x<W;x++){if(!world[row+x0+x])continue;
-    if(y===1||x===0||z===0||x===W-1||z===D-1){const li=x+z*W+y*WD;sup[li]=SPAN;bk[SPAN].push(li)}}}
-  for(let s=SPAN;s>0;s--){const q=bk[s];while(q.length){const li=q.pop();if(sup[li]!==s)continue;
+    if(y===1||x===0||z===0||x===W-1||z===D-1){const li=x+z*W+y*WD;sup[li]=MAXS;bk[MAXS].push(li)}}}
+  for(let s=MAXS;s>0;s--){const q=bk[s];while(q.length){const li=q.pop();if(sup[li]!==s)continue;
     const lx=li%W,t=(li/W)|0,lz=t%D,ly=(t/D)|0,g=(x0+lx)+(z0+lz)*X+ly*XZ;
-    const tryN=(nl,ng,c)=>{if(c>0&&world[ng]&&sup[nl]<c){sup[nl]=c;bk[c].push(nl)}};
-    if(ly+1<Y)tryN(li+WD,g+XZ,s);
-    if(ly>1)tryN(li-WD,g-XZ,s-1);
-    if(lx>0)tryN(li-1,g-1,s-1);if(lx<W-1)tryN(li+1,g+1,s-1);
-    if(lz>0)tryN(li-W,g-X,s-1);if(lz<D-1)tryN(li+W,g+X,s-1)}}
+    if(ly+1<Y&&world[g+XZ]&&sup[li+WD]<s){sup[li+WD]=s;q.push(li+WD)}
+    const h=(nl,ng)=>{const m=world[ng];if(!m)return;const c=Math.min(s-1,SPM[m]);if(c>0&&sup[nl]<c){sup[nl]=c;bk[c].push(nl)}};
+    if(ly>1)h(li-WD,g-XZ);if(lx>0)h(li-1,g-1);if(lx<W-1)h(li+1,g+1);if(lz>0)h(li-W,g-X);if(lz<D-1)h(li+W,g+X)}}
   for(let y=1;y<Y;y++)for(let z=0;z<D;z++)for(let x=0;x<W;x++){const li=x+z*W+y*WD;
     if(sup[li]!==0||!world[(x0+x)+(z0+z)*X+y*XZ])continue;
     const comp=[],st=[li];sup[li]=-1;
@@ -273,32 +276,90 @@ function runSupport(){
     detach(comp)}
 }
 // ---------- falling rigid bodies ----------
-const bodies=[],bodyMat=new THREE.MeshLambertMaterial({vertexColors:true});
-function detach(comp){
-  if(comp.length<6){for(const g of comp){const x=g%X,t=(g/X)|0,z=t%Z,y=(t/Z)|0;debrisVox((x+.5)*VS,(y+.5)*VS,(z+.5)*VS,world[g],1,x*VS,y*VS-1,z*VS);setV(x,y,z,0)}return}
-  const L=[];let sx=0,sy=0,sz2=0;
-  for(const g of comp){const x=g%X,t=(g/X)|0,z=t%Z,y=(t/Z)|0;L.push(x,y,z,world[g]);sx+=x;sy+=y;sz2+=z;setV(x,y,z,0)}
-  const n=comp.length,cx=sx/n+.5,cy=sy/n+.5,cz=sz2/n+.5;
-  const mesh=new THREE.Mesh(voxGeo(L,VS,-cx,-cy,-cz),bodyMat);mesh.castShadow=mesh.receiveShadow=true;mesh.position.set(cx*VS,cy*VS,cz*VS);scene.add(mesh);
-  let dx=cx*VS-blast.x,dz=cz*VS-blast.z;const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;
-  const wm=R(.35,.8)/(1+n/6000);
-  const body={mesh,L,c:[cx,cy,cz],v:new THREE.Vector3(R(-.5,.5),0,R(-.5,.5)),w:new THREE.Vector3(dz*wm+R(-.1,.1),R(-.1,.1),-dx*wm+R(-.1,.1)),age:0,minY:Infinity};
-  for(let i=1;i<L.length;i+=4)body.minY=Math.min(body.minY,L[i]);
-  bodies.push(body);if(n>400){collapses++;banner('STRUCTURE COLLAPSING')}
-  if(bodies.length>18)settle(bodies[0],null);
-  noise(.5/(1+camD(cx*VS,cy*VS,cz*VS)*.03),2.2,90);
-}
-const _v=new THREE.Vector3(),_q=new THREE.Quaternion(),_m=new THREE.Matrix4();
+const bodies=[],bodyMat=new THREE.MeshLambertMaterial({vertexColors:true}),GRAV=11;
+const _v=new THREE.Vector3(),_q=new THREE.Quaternion(),_m=new THREE.Matrix4(),_a=new THREE.Vector3(),_n=new THREE.Vector3(),_r=new THREE.Vector3(),_vc=new THREE.Vector3(),_t=new THREE.Vector3(),ID=new THREE.Matrix4();
 function bodyWorld(b,i,out){return out.set((b.L[i]+.5-b.c[0])*VS,(b.L[i+1]+.5-b.c[1])*VS,(b.L[i+2]+.5-b.c[2])*VS).applyMatrix4(_m)}
+// L: block coords in a frame F (world = F * (coord+.5)*VS)
+function makeBody(L,F,quat,gen){
+  const n=L.length/4;let sx=0,sy=0,sz=0;for(let i=0;i<L.length;i+=4){sx+=L[i];sy+=L[i+1];sz+=L[i+2]}
+  const cx=sx/n+.5,cy=sy/n+.5,cz=sz/n+.5,set=new Set(),K=(x,y,z)=>(x+1024)*4194304+(y+1024)*2048+(z+1024);
+  for(let i=0;i<L.length;i+=4)set.add(K(L[i],L[i+1],L[i+2]));
+  const surf=[];let I2=0,rad=0;
+  for(let i=0;i<L.length;i+=4){const x=L[i],y=L[i+1],z=L[i+2];
+    if(!set.has(K(x+1,y,z))||!set.has(K(x-1,y,z))||!set.has(K(x,y+1,z))||!set.has(K(x,y-1,z))||!set.has(K(x,y,z+1))||!set.has(K(x,y,z-1)))surf.push(i);
+    const d2=(x+.5-cx)**2+(y+.5-cy)**2+(z+.5-cz)**2;I2+=d2;if(d2>rad)rad=d2}
+  const mesh=new THREE.Mesh(voxGeo(L,VS,-cx,-cy,-cz),bodyMat);mesh.castShadow=mesh.receiveShadow=true;
+  mesh.position.set(cx*VS,cy*VS,cz*VS).applyMatrix4(F);mesh.quaternion.copy(quat);scene.add(mesh);
+  const b={mesh,L,c:[cx,cy,cz],surf,n,I:Math.max(1,(I2*2/3+n/6)*VS*VS),rad:Math.sqrt(rad),v:new THREE.Vector3(),w:new THREE.Vector3(),age:0,rest:0,gen};
+  bodies.push(b);while(bodies.length>28)bake(bodies[0]);
+  return b;
+}
+function detach(comp){
+  if(comp.length<12){for(const g of comp){const x=g%X,t=(g/X)|0,z=t%Z,y=(t/Z)|0;debrisVox((x+.5)*VS,(y+.5)*VS,(z+.5)*VS,world[g],1,x*VS,y*VS-1,z*VS);setV(x,y,z,0)}return}
+  const L=new Int16Array(comp.length*4);let k=0;
+  for(const g of comp){const x=g%X,t=(g/X)|0,z=t%Z,y=(t/Z)|0;L[k++]=x;L[k++]=y;L[k++]=z;L[k++]=world[g];setV(x,y,z,0)}
+  const b=makeBody(L,ID,_q.set(0,0,0,1),0),p=b.mesh.position,n=b.n;
+  let dx=p.x-blast.x,dz=p.z-blast.z;const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;
+  const wm=R(.1,.35)/(1+n/60000);b.w.set(dz*wm+R(-.04,.04),R(-.04,.04),-dx*wm+R(-.04,.04));
+  if(n>2500){collapses++;banner('STRUCTURE COLLAPSING')}
+  noise(Math.min(.8,.2+n/20000)/(1+camD(p.x,p.y,p.z)*.03),2.5,80);
+}
+// impulse-based rigid body: gravity, contact normals from the voxel grid, restitution, friction, torque
 function updBodies(dt){
-  for(let k=bodies.length-1;k>=0;k--){const b=bodies[k],m=b.mesh;b.age+=dt;
-    b.v.y-=21*dt;m.position.addScaledVector(b.v,dt);
-    const wl=b.w.length();if(wl>0){_q.setFromAxisAngle(_v.copy(b.w).divideScalar(wl),wl*dt);m.quaternion.premultiply(_q)}
+  for(let k=bodies.length-1;k>=0;k--){const b=bodies[k];if(!b)continue;const m=b.mesh;b.age+=dt;
+    b.v.y-=GRAV*dt;m.position.addScaledVector(b.v,dt);
+    const wl=b.w.length();if(wl>1e-5){_q.setFromAxisAngle(_v.copy(b.w).divideScalar(wl),wl*dt);m.quaternion.premultiply(_q)}
     m.updateMatrix();_m.copy(m.matrix);
-    const n=b.L.length/4,step=Math.max(1,Math.floor(n/1500))*4;let hit=null;
-    for(let i=(k*4)%step;i<b.L.length;i+=step){bodyWorld(b,i,_v);
-      if(_v.y<VS*1.02||(b.age>.18&&solidW(_v.x,_v.y,_v.z))){hit=_v.clone();break}}
-    if(hit||b.age>14)settle(b,hit)}
+    const S=b.surf,step=Math.max(1,Math.ceil(S.length/450));let cn=0;_a.set(0,0,0);_n.set(0,0,0);
+    for(let i=Math.floor(rnd()*step);i<S.length;i+=step){bodyWorld(b,S[i],_v);const gx=Math.floor(_v.x/VS),gy=Math.floor(_v.y/VS),gz=Math.floor(_v.z/VS);
+      if(gy<1){cn++;_a.add(_v);_n.y+=1}
+      else if(get(gx,gy,gz)){cn++;_a.add(_v);
+        if(!get(gx,gy+1,gz))_n.y+=1;if(!get(gx,gy-1,gz))_n.y-=.5;if(!get(gx+1,gy,gz))_n.x+=1;if(!get(gx-1,gy,gz))_n.x-=1;if(!get(gx,gy,gz+1))_n.z+=1;if(!get(gx,gy,gz-1))_n.z-=1}}
+    if(cn&&b.age>.1){
+      _a.divideScalar(cn);if(_n.lengthSq()<1e-6)_n.set(0,1,0);_n.normalize();
+      _r.copy(_a).sub(m.position);_vc.crossVectors(b.w,_r).add(b.v);const vn=_vc.dot(_n);
+      if(vn<0){const imp=-vn;
+        if(imp>7&&b.n>250&&b.gen<3){fracture(b,_a.clone(),_n.clone(),imp);continue}
+        if(imp>4&&b.n>500){const c2=Math.min(3,.5+Math.cbrt(b.n)*.04*imp/8);crush(_a.x,_a.y,_a.z,c2);puff(_a.x,_a.y,_a.z,Math.min(80,b.n/300),1.4,.55);boom(_a.x,_a.y,_a.z,c2);hurtArea(_a.x,_a.y,_a.z,c2*1.4,0)}
+        if(imp>2)for(const s of [...soldiers])if(s.p.distanceTo(_a)<1.5)killSoldier(s,_a);
+        _t.crossVectors(_r,_n);const e=imp>3?.12:0,j=-(1+e)*vn/(1/b.n+_t.lengthSq()/b.I);
+        b.v.addScaledVector(_n,j/b.n);b.w.addScaledVector(_t,j/b.I);
+        _vc.addScaledVector(_n,-vn);const vt=_vc.length();
+        if(vt>1e-4){_vc.divideScalar(vt);_t.crossVectors(_r,_vc);const jt=Math.min(vt/(1/b.n+_t.lengthSq()/b.I),.7*j);b.v.addScaledVector(_vc,-jt/b.n);b.w.addScaledVector(_t,-jt/b.I)}}
+      m.position.addScaledVector(_n,VS*Math.min(.6,.1+cn*step/S.length*3));
+      b.w.multiplyScalar(Math.exp(-2*dt));
+      if(b.v.length()<1.1&&b.w.length()<.6){b.rest+=dt;if(b.rest>.35){bake(b);continue}}else b.rest=Math.max(0,b.rest-dt*.5);b.stuck=(b.stuck||0)+dt}
+    if(b.age>10||b.stuck>4||m.position.y<-5)bake(b)}
+}
+// hard impact: shatter near the contact, split the rest into chunks that fly apart
+function fracture(b,C,N,sp){
+  const i=bodies.indexOf(b);if(i>=0)bodies.splice(i,1);
+  const m=b.mesh;m.updateMatrix();_m.copy(m.matrix);scene.remove(m);m.geometry.dispose();
+  const F=_m.clone().multiply(new THREE.Matrix4().makeTranslation(-b.c[0]*VS,-b.c[1]*VS,-b.c[2]*VS)),inv=F.clone().invert();
+  const Cl=C.clone().applyMatrix4(inv).divideScalar(VS),L=b.L,n=b.n;
+  const k=Math.max(2,Math.min(10,Math.round(sp/3+n/6000))),seeds=[];
+  for(let s=0;s<k;s++){const j=Math.floor(rnd()*n)*4;seeds.push(L[j],L[j+1],L[j+2])}
+  const groups=seeds.map(()=>[]),cr2=2.5+sp*.35,dstep=Math.max(1,Math.floor(n/2500));let dc=0;
+  for(let j=0;j<L.length;j+=4){const x=L[j],y=L[j+1],z=L[j+2],c=L[j+3],ax=x+.5-Cl.x,ay=y+.5-Cl.y,az=z+.5-Cl.z;
+    if(c===8||ax*ax+ay*ay+az*az<cr2*cr2*R(.5,1.3)){if(dc++%dstep===0){_v.set((x+.5)*VS,(y+.5)*VS,(z+.5)*VS).applyMatrix4(F);debrisVox(_v.x,_v.y,_v.z,c,R(2,6)+sp*.3,C.x,C.y-1,C.z)}continue}
+    let bi=0,bd=1e9;for(let s=0;s<k;s++){const ex=x-seeds[s*3],ey=y-seeds[s*3+1],ez=z-seeds[s*3+2],d=ex*ex+ey*ey+ez*ez+rnd()*30;if(d<bd){bd=d;bi=s}}
+    groups[bi].push(x,y,z,c)}
+  for(const g of groups){
+    if(g.length<120){for(let j=0;j<g.length;j+=4){_v.set((g[j]+.5)*VS,(g[j+1]+.5)*VS,(g[j+2]+.5)*VS).applyMatrix4(F);if(rnd()<.5)debrisVox(_v.x,_v.y,_v.z,g[j+3],R(2,6),C.x,C.y-1,C.z);else placeRubble(_v.x,_v.y,_v.z,g[j+3])}continue}
+    const nb=makeBody(new Int16Array(g),F,m.quaternion,b.gen+1),p=nb.mesh.position,vn=b.v.dot(N);
+    nb.v.copy(b.v).addScaledVector(N,-vn*1.2);_v.copy(p).sub(C).normalize().multiplyScalar(sp*R(.12,.3));nb.v.add(_v);nb.v.x+=R(-1,1);nb.v.z+=R(-1,1);
+    nb.w.copy(b.w).add(_v.set(R(-1,1),R(-1,1),R(-1,1)).multiplyScalar(sp*.08));nb.age=.1}
+  const c3=Math.min(3.2,.6+Math.cbrt(n)*.05*sp/8);crush(C.x,C.y,C.z,c3);puff(C.x,C.y,C.z,Math.min(140,20+n/200),1.6,.55);boom(C.x,C.y,C.z,c3+1);hurtArea(C.x,C.y,C.z,c3*1.5,0);
+}
+// at rest: the body turns back into world blocks where it lies, then gets a support check
+function bake(b){
+  const i=bodies.indexOf(b);if(i>=0)bodies.splice(i,1);
+  const m=b.mesh;m.updateMatrix();_m.copy(m.matrix);scene.remove(m);m.geometry.dispose();
+  for(let j=0;j<b.L.length;j+=4){bodyWorld(b,j,_v);const c=b.L[j+3];
+    if(c===8){if(rnd()<.2)debrisVox(_v.x,_v.y,_v.z,c,1,_v.x,_v.y-1,_v.z);continue}
+    const gx=Math.floor(_v.x/VS),gy=Math.floor(_v.y/VS),gz=Math.floor(_v.z/VS);
+    if(gx>=0&&gz>=0&&gx<X&&gz<Z&&gy>=1&&gy<Y&&!world[I(gx,gy,gz)])setV(gx,gy,gz,c);else placeRubble(_v.x,_v.y,_v.z,c)}
+  const p=m.position;blast.x=p.x;blast.z=p.z;queueSupport(p.x/VS,p.z/VS,b.rad+2);
 }
 function placeRubble(wx,wy,wz,c){
   let gx=Math.floor(wx/VS),gy=Math.min(Y-2,Math.max(1,Math.floor(wy/VS))),gz=Math.floor(wz/VS);
@@ -306,31 +367,20 @@ function placeRubble(wx,wy,wz,c){
   if(world[I(gx,gy,gz)]){while(gy<Y-2&&world[I(gx,gy,gz)])gy++}else{while(gy>1&&!world[I(gx,gy-1,gz)])gy--}
   if(!world[I(gx,gy,gz)])setV(gx,gy,gz,c);
 }
-function settle(b,hit){
-  const i=bodies.indexOf(b);if(i>=0)bodies.splice(i,1);
-  const m=b.mesh;m.updateMatrix();_m.copy(m.matrix);scene.remove(m);m.geometry.dispose();
-  const n=b.L.length/4,sp=b.v.length(),p=new THREE.Vector3();
-  if(hit&&n>60&&sp>5){const r=Math.min(4.5,1+Math.cbrt(n)*.12*Math.min(2,sp/12));crush(hit.x,hit.y,hit.z,r);
-    puff(hit.x,hit.y,hit.z,Math.min(160,20+n/25),1.6,.55);boom(hit.x,hit.y,hit.z,r*.8);hurtArea(hit.x,hit.y,hit.z,r*1.6,0)}
-  const pd=Math.min(.5,.12+sp*.012),dbStep=Math.max(1,Math.floor(n*pd/700));let cnt=0;
-  for(let j=0;j<b.L.length;j+=4){bodyWorld(b,j,p);const c=b.L[j+3],h=(b.L[j+1]-b.minY);
-    if(c===8||rnd()<pd){if(cnt++%dbStep===0){const q=PAL[c];spawn(0,p.x,p.y,p.z,b.v.x*.4+R(-3,3),Math.abs(b.v.y)*.15+R(1,6),b.v.z*.4+R(-3,3),R(3,7),VS*R(.4,.85),q[0],q[1],q[2])}continue}
-    const s=Math.min(8,h*.3+sp*.06)*VS;
-    placeRubble(p.x+R(-s,s),p.y,p.z+R(-s,s),rnd()<.35?12:(rnd()<.08?13:c))}
-  if(hit)for(const s of soldiers)if(Math.hypot(s.p.x-hit.x,s.p.z-hit.z)<Math.sqrt(n)*.12+1)killSoldier(s,hit);
-}
 // ---------- explosions ----------
 function crush(wx,wy,wz,r){carve(wx,wy,wz,r,false,.6)}
-function carve(wx,wy,wz,r,scorch,power){
+function carve(wx,wy,wz,r,scorch,power,doSup=true){
   const cx=wx/VS,cy=wy/VS,cz=wz/VS,rv=r/VS,rem=[];
   for(let y=Math.max(1,Math.floor(cy-rv-2));y<=Math.min(Y-1,cy+rv+2);y++)for(let z=Math.max(0,Math.floor(cz-rv-2));z<=Math.min(Z-1,cz+rv+2);z++)for(let x=Math.max(0,Math.floor(cx-rv-2));x<=Math.min(X-1,cx+rv+2);x++){
     const c=world[I(x,y,z)];if(!c)continue;const d=Math.hypot(x+.5-cx,y+.5-cy,z+.5-cz);
     if(d<rv*(c===8?1.5:R(.78,1.12))){rem.push(x,y,z,c);setV(x,y,z,0)}
-    else if(scorch&&d<rv+1.8&&c!==8&&rnd()<.65)setV(x,y,z,13)}
-  const nr=rem.length/4;destroyed+=nr;const st=Math.max(1,Math.floor(nr/300))*4;
-  for(let k=0;k<rem.length;k+=st)debrisVox((rem[k]+.5)*VS,(rem[k+1]+.5)*VS,(rem[k+2]+.5)*VS,rem[k+3],R(5,16)*power,wx,wy-.6,wz);
-  for(let i=0;i<np;i++)if(ty[i]===0){const dx=px[i]-wx,dy=py[i]-wy,dz=pz[i]-wz,d=dx*dx+dy*dy+dz*dz;if(d<r*r*4&&d>.01){const f=power*30/(d+2);vx[i]+=dx*f;vy[i]+=dy*f+2;vz[i]+=dz*f}}
-  blast.x=wx;blast.z=wz;queueSupport(cx,cz,rv+1);
+    else if(scorch&&d<rv+3&&c!==8&&rnd()<.6)setV(x,y,z,13)}
+  const nr=rem.length/4;destroyed+=nr;const st=Math.max(1,Math.floor(nr/500))*4;
+  for(let k=0;k<rem.length;k+=st)debrisVox((rem[k]+.5)*VS,(rem[k+1]+.5)*VS,(rem[k+2]+.5)*VS,rem[k+3],R(4,15)*power,wx,wy-.6,wz);
+  if(nr>60)puff(wx,wy,wz,Math.min(70,nr/120),1.1,.5);
+  for(let i=0;i<np;i++)if(ty[i]===0){const dx=px[i]-wx,dy=py[i]-wy,dz=pz[i]-wz,d=dx*dx+dy*dy+dz*dz;if(d<r*r*4&&d>.01){const f=power*30/(d+2);vx[i]+=dx*f;vy[i]+=dy*f+2;vz[i]+=dz*f;ci[i]=0}}
+  for(const b of bodies){const p=b.mesh.position,dx=p.x-wx,dy=p.y-wy,dz=p.z-wz,d=Math.hypot(dx,dy,dz)+.5;if(d<r*3){const f=power*25/d/Math.cbrt(b.n);b.v.x+=dx/d*f;b.v.y+=dy/d*f+f*.3;b.v.z+=dz/d*f;b.w.x+=R(-1,1)*f*.2;b.w.z+=R(-1,1)*f*.2;b.rest=0}}
+  if(doSup){blast.x=wx;blast.z=wz;queueSupport(cx,cz,rv+1)}
 }
 function explode(wx,wy,wz,r,big=1,power=1){
   carve(wx,wy,wz,r,true,power);fireball(wx,wy,wz,r,big);boom(wx,wy,wz,r*big);hurtArea(wx,wy,wz,r,1);
@@ -340,6 +390,7 @@ function hurtArea(x,y,z,r,fromExp){
   for(const s of [...soldiers]){const d=Math.hypot(s.p.x-x,s.p.y+.9-y,s.p.z-z);if(d<r*1.7)killSoldier(s,{x,y,z})}
   for(const pl of planes)if(pl.st===0&&Math.hypot(pl.p.x-x,pl.p.y-y,pl.p.z-z)<r+3.5)hitPlane(pl,10);
   const d=Math.hypot(P.p.x-x,P.p.y+.9-y,P.p.z-z);if(d<r*1.8)damage(85*(1-d/(r*1.8))*(fromExp?1:.6));
+  if(d<r*2.6){const f=(1-d/(r*2.6))*16*(fromExp?1:.5),k=f/(d+.1);P.v.x+=(P.p.x-x)*k;P.v.z+=(P.p.z-z)*k;P.v.y+=f*.45;P.on=false}
 }
 // ---------- ray through voxels ----------
 function rayGrid(o,d,max){
@@ -373,7 +424,7 @@ function updPlayer(dt){
   P.v.y-=24*dt;if(P.on&&keys.Space){P.v.y=8.5;P.on=false}
   const p=P.p;
   for(const ax of['x','z']){const old=p[ax];p[ax]+=P.v[ax]*dt;p[ax]=Math.max(.4,Math.min(X*VS-.4,p[ax]));
-    if(hitBox(p.x,p.y,p.z)){if(P.on&&!hitBox(p.x,p.y+VS+.01,p.z)){p.y+=VS+.01;P.eye-=VS}else{p[ax]=old;P.v[ax]=0}}}
+    if(hitBox(p.x,p.y,p.z)){if(P.on&&!hitBox(p.x,p.y+VS+.01,p.z)){p.y+=VS+.01;P.eye-=VS}else if(P.on&&!hitBox(p.x,p.y+2*VS+.01,p.z)){p.y+=2*VS+.01;P.eye-=2*VS}else{p[ax]=old;P.v[ax]=0}}}
   p.y+=P.v.y*dt;
   if(hitBox(p.x,p.y,p.z)){if(P.v.y<0){p.y=(Math.floor(p.y/VS)+1)*VS;P.on=true}else p.y-=P.v.y*dt;P.v.y=0}else P.on=false;
   let k=0;while(hitBox(p.x,p.y,p.z)&&k++<60)p.y+=VS;
@@ -416,7 +467,7 @@ function fire(){
     else if(hit){const c=world[I(hit.x,hit.y,hit.z)];
       for(let i=0;i<4;i++)spawn(3,end.x,end.y,end.z,R(-5,5),R(0,6),R(-5,5),.25,.08,1,.8,.4);
       const q=PAL[c];for(let i=0;i<2;i++)spawn(0,end.x-d.x*.1,end.y,end.z-d.z*.1,-d.x*3+R(-2,2),R(1,4),-d.z*3+R(-2,2),R(1.5,3),VS*R(.2,.4),q[0],q[1],q[2]);
-      if(c===8||rnd()<.45){setV(hit.x,hit.y,hit.z,0);destroyed++;debrisVox((hit.x+.5)*VS,(hit.y+.5)*VS,(hit.z+.5)*VS,c,2,end.x+d.x,end.y,end.z+d.z);blast.x=end.x;blast.z=end.z;queueSupport(hit.x,hit.z,1)}}
+      carve(end.x+d.x*.12,end.y+d.y*.12,end.z+d.z*.12,c===8?.5:.26,false,.35,rnd()<.25)}
   }else if(w===1){recoil=1.4;noise(.5,.5,900);addProj('rocket',o.clone().addScaledVector(d,.6),d.clone().multiplyScalar(48),[.14,.14,.6])}
   else if(w===2){recoil=.8;noise(.15,.1,1200);addProj('grenade',o.clone().addScaledVector(d,.5),d.clone().multiplyScalar(17).add(new THREE.Vector3(0,3.5,0)).add(P.v),[.2,.2,.2])}
   else{const hit=rayGrid(o,d,180);if(!hit){P.cd[w]=0;banner('NO TARGET');return}
@@ -454,7 +505,7 @@ const soldiers=[];
 function groundAt(x,z,fromY){let cy=Math.min(Y-1,Math.floor(fromY/VS));const gx=Math.floor(x/VS),gz=Math.floor(z/VS);if(get(gx,cy,gz)){return null}while(cy>0&&!get(gx,cy-1,gz))cy--;return cy*VS}
 function spawnSoldier(){
   for(let tries=0;tries<30;tries++){
-    const lane=RI(0,5)*32+RI(1,6),along=RI(4,187),vert=rnd()<.5,gx=vert?lane:along,gz=vert?along:lane,x=(gx+.5)*VS,z=(gz+.5)*VS;
+    const lane=RI(0,5)*64+RI(2,13),along=RI(8,375),vert=rnd()<.5,gx=vert?lane:along,gz=vert?along:lane,x=(gx+.5)*VS,z=(gz+.5)*VS;
     if(Math.hypot(x-P.p.x,z-P.p.z)<35)continue;const gy=groundAt(x,z,Y*VS-1);if(gy==null||gy>12)continue;
     const m=new THREE.Mesh(soldGeo,soldMat);m.castShadow=true;scene.add(m);
     soldiers.push({m,p:new THREE.Vector3(x,gy,z),vy:0,h:rnd()*6,sh:R(1,3),t:rnd()*5,wt:0});return}
@@ -489,8 +540,8 @@ function updSoldiers(dt){
   const want=Math.min(18,3+wave*2);if(soldiers.length<want&&rnd()<dt*.8)spawnSoldier();
 }
 // ---------- planes ----------
-const PLANE=model([[0,0,0,3,3,31,26],[1,1,32,2,2,33,27],[1,4,18,2,5,23,28],[-13,1,14,-1,1,21,26],[4,1,14,16,1,21,26],[-15,1,14,-14,1,21,24],[17,1,14,18,1,21,24],[1,4,0,2,9,5,27],[-5,2,0,-1,2,4,26],[4,2,0,8,2,4,26],[-8,0,16,-7,0,22,27],[10,0,16,11,0,22,27],[0,0,34,3,3,34,25]]);
-const planeGeo=voxGeo(PLANE,.3,-2,-2,-17),planeMat=new THREE.MeshLambertMaterial({vertexColors:true});
+const PLANE=model([[0,0,0,3,3,31,26],[1,1,32,2,2,33,27],[1,4,18,2,5,23,28],[-13,1,14,-1,1,21,26],[4,1,14,16,1,21,26],[-15,1,14,-14,1,21,24],[17,1,14,18,1,21,24],[1,4,0,2,9,5,27],[-5,2,0,-1,2,4,26],[4,2,0,8,2,4,26],[-8,0,16,-7,0,22,27],[10,0,16,11,0,22,27],[0,0,34,3,3,34,25]],2);
+const planeGeo=voxGeo(PLANE,.15,-4,-4,-34),planeMat=new THREE.MeshLambertMaterial({vertexColors:true});
 const planes=[];let planeT=4;
 function spawnPlane(){const m=new THREE.Mesh(planeGeo,planeMat);m.castShadow=true;scene.add(m);
   planes.push({isPlane:true,m,p:new THREE.Vector3(),v:new THREE.Vector3(),c:{x:R(30,66),z:R(30,66)},R:R(26,44),th:rnd()*7,alt:R(30,40),sp:R(17,24),dir:rnd()<.5?1:-1,hp:7,st:0,bt:R(3,6),roll:0,rs:0})}
@@ -519,7 +570,7 @@ function crashPlane(pl,k){
   planes.splice(k,1);const m=pl.m;m.updateMatrixWorld();scene.remove(m);const p=pl.p.clone();
   explode(p.x,p.y,p.z,6.5,2.4,1.6);banner('CRASH');
   const v=new THREE.Vector3();
-  for(let j=0;j<PLANE.length;j+=4){v.set((PLANE[j]-2+.5)*.3,(PLANE[j+1]-2+.5)*.3,(PLANE[j+2]-17+.5)*.3).applyMatrix4(m.matrixWorld);const c=PLANE[j+3];
+  for(let j=0;j<PLANE.length;j+=12){v.set((PLANE[j]-4+.5)*.15,(PLANE[j+1]-4+.5)*.15,(PLANE[j+2]-34+.5)*.15).applyMatrix4(m.matrixWorld);const c=PLANE[j+3];
     if(rnd()<.6){const q=PAL[c],dk=rnd()<.5?.4:1;spawn(0,v.x,v.y+.5,v.z,pl.v.x*.35+R(-8,8),R(4,14),pl.v.z*.35+R(-8,8),R(5,10),.3*R(1,1.8),q[0]*dk,q[1]*dk,q[2]*dk)}
     else if(rnd()<.5)placeRubble(v.x+pl.v.x*.15,v.y+3,v.z+pl.v.z*.15,rnd()<.6?13:c)}
   emitters.push({x:p.x,y:Math.max(p.y,VS),z:p.z,t:22,r:40});
@@ -545,15 +596,16 @@ function clearAll(){
 }
 function newGame(){
   clearAll();gen();
-  for(let cz=0;cz<Z/CS;cz++)for(let cy=0;cy<Y/CS;cy++)for(let cx=0;cx<X/CS;cx++)buildChunk(cx+cy*32+cz*1024);
+  for(let cz=0;cz<Z/CS;cz++)for(let cy=0;cy<Y/CS;cy++)for(let cx=0;cx<X/CS;cx++)dirty.add(cx+cy*32+cz*1024);
   P.p.set(50,G*VS,50);P.v.set(0,0,0);P.yaw=Math.PI*.75;P.pitch=0;P.hp=100;P.cd=[0,0,0,0];
   score=kills=destroyed=collapses=0;wave=1;planeT=3;for(let i=0;i<3;i++)spawnSoldier();setWeapon(0);
 }
 function die(){state='dead';document.exitPointerLock&&document.exitPointerLock();
   $('sub').textContent=`You were overrun. Score ${score} · ${kills} kills · ${destroyed} blocks broken`;$('go').textContent='Redeploy';$('menu').style.display='grid';$('hud').style.display='none'}
 $('go').onclick=()=>{initAudio();if(AC&&AC.state==='suspended')AC.resume();
-  if(state==='dead'){$('load').textContent='Rebuilding…';newGame()}
-  state='play';$('menu').style.display='none';$('hud').style.display='block';lock()};
+  if(state==='dead'){state='menu';newGame();$('go').hidden=true;$('load').hidden=false;waitCity(start);return}start()};
+function start(){state='play';$('menu').style.display='none';$('hud').style.display='block';lock()}
+function waitCity(cb){const tot=dirty.size||1,tick=()=>{if(dirty.size){$('load').textContent='Building the city… '+Math.round(100-dirty.size/tot*100)+'%';setTimeout(tick,100)}else{$('load').hidden=true;cb()}};tick()}
 function lock(){try{const r=renderer.domElement.requestPointerLock();if(r&&r.catch)r.catch(()=>{})}catch(e){}}
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement});
 addEventListener('keydown',e=>{keys[e.code]=true;if(/Digit[1-4]/.test(e.code))setWeapon(+e.code[5]-1);if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()});
@@ -580,11 +632,11 @@ function frame(now){
   for(let i=tracers.length-1;i>=0;i--){const t=tracers[i];t.t-=dt;if(t.t<=0){scene.remove(t.l);t.l.geometry.dispose();t.l.material.dispose();tracers.splice(i,1)}}
   updParticles(dt);
   flash.intensity*=Math.exp(-dt*7);
-  let built=0;for(const k of dirty){dirty.delete(k);buildChunk(k);if(++built>=14)break}
+  const bt=performance.now();for(const k of dirty){dirty.delete(k);buildChunk(k);if(performance.now()-bt>(state==='play'?7:40))break}
   if(state==='play')updHud(dt);
   renderer.render(scene,camera);
 }
-setTimeout(()=>{newGame();$('load').hidden=true;$('go').hidden=false;$('go').focus();requestAnimationFrame(frame)},30);
+setTimeout(()=>{newGame();requestAnimationFrame(frame);waitCity(()=>{$('go').hidden=false;$('go').focus()})},30);
 }
 </script>
 </body>
